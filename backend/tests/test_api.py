@@ -19,13 +19,18 @@ class MarineRanchTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tempdir = tempfile.TemporaryDirectory()
         db_path = str(Path(cls.tempdir.name) / "workbench.sqlite3")
-        with patch.dict(os.environ, {"WORKBENCH_DB": db_path}):
-            from app.main import app
-            cls.client = TestClient(app)
+        cls._patch = patch.dict(os.environ, {"WORKBENCH_DB": db_path})
+        cls._patch.start()
+        # store 为惰性初始化，重置后首次读写即按临时路径建库播种。
+        from app.store import store
+        store.reset_for_tests()
+        from app.main import app
+        cls.client = TestClient(app)
 
     @classmethod
     def tearDownClass(cls):
         cls.tempdir.cleanup()
+        cls._patch.stop()
 
     # ==================== 基础路由与健康检查 ====================
 

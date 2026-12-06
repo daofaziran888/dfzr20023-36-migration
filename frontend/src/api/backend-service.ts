@@ -68,3 +68,76 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+// ==================== 批次迁移专用接口 ====================
+
+export type MigrationMessage = { ok: boolean; message: string; entry?: EntryRow }
+
+export async function switchMapping(mappingId: number): Promise<MigrationMessage> {
+  const response = await request(`/api/migration/mapping/${mappingId}/switch`, { method: 'POST' })
+  return await response.json()
+}
+
+export async function lookupPaperCode(params: {
+  paperCode?: string
+  legacyBatch?: string
+}): Promise<Record<string, unknown>> {
+  const query = new URLSearchParams()
+  if (params.paperCode) query.set('paper_code', params.paperCode)
+  if (params.legacyBatch) query.set('legacy_batch', params.legacyBatch)
+  const response = await request(`/api/migration/lookup?${query.toString()}`)
+  if (!response.ok) throw new Error('旧码回查失败')
+  return await response.json()
+}
+
+export async function submitScan(values: Record<string, unknown>): Promise<MigrationMessage> {
+  const response = await request('/api/migration/scan', {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  })
+  return await response.json()
+}
+
+export async function flushOffline(eventNo: string): Promise<MigrationMessage> {
+  const response = await request('/api/migration/scan/flush', {
+    method: 'POST',
+    body: JSON.stringify({ event_no: eventNo }),
+  })
+  return await response.json()
+}
+
+export async function verifyPending(payload: {
+  scanId: number
+  unifiedBatch: string
+  responsible: string
+}): Promise<MigrationMessage> {
+  const response = await request('/api/migration/scan/verify', {
+    method: 'POST',
+    body: JSON.stringify({
+      scan_id: payload.scanId,
+      unified_batch: payload.unifiedBatch,
+      responsible: payload.responsible,
+    }),
+  })
+  return await response.json()
+}
+
+export async function correctQuality(payload: {
+  reportId: number
+  unifiedBatch: string
+  newGrade: string
+  newResult?: string
+  operator?: string
+}): Promise<MigrationMessage> {
+  const response = await request('/api/migration/quality/correct', {
+    method: 'POST',
+    body: JSON.stringify({
+      report_id: payload.reportId,
+      unified_batch: payload.unifiedBatch,
+      new_grade: payload.newGrade,
+      new_result: payload.newResult ?? '',
+      operator: payload.operator ?? '',
+    }),
+  })
+  return await response.json()
+}

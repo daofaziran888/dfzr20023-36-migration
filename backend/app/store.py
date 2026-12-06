@@ -15,6 +15,14 @@ class Store:
         self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.active = ContextVar("workbench_transaction", default=None)
+        self._initialized = False
+
+    def _ensure_initialized(self):
+        """惰性建库与播种：首次实际读写时才执行，兼容晚设置的 WORKBENCH_DB。"""
+        if self._initialized:
+            return
+        self.path = Path(os.environ.get("WORKBENCH_DB", str(self.path)))
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS modules (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
@@ -26,12 +34,19 @@ class Store:
                     for name, rows in SEED_ROWS.items()
                 ],
             )
+        self._initialized = True
+
+    def reset_for_tests(self):
+        """供测试在切换 WORKBENCH_DB 后重置单例，使其按新路径惰性重建。"""
+        self._initialized = False
+        self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=10)
 
     @contextmanager
     def edit(self, module):
+        self._ensure_initialized()
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             records = self.read(db, module)
@@ -56,6 +71,7 @@ class Store:
         return sorted(SEED_ROWS)
 
     def rows(self, module):
+        self._ensure_initialized()
         active = self.active.get()
         if active:
             db, current, records = active
@@ -67,6 +83,7 @@ class Store:
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)
 
     def overview(self):
+        self._ensure_initialized()
         with closing(self.connect()) as db:
             modules = []
             for key, encoded in db.execute(

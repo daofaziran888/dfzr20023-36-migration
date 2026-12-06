@@ -20,6 +20,7 @@
 <script setup lang="ts">
 const navItems = [
   { label: "运营概览", path: "/" },
+  { label: "批次迁移工作台", path: "/migration" },
   { label: "养殖区登记", path: "/aquafarm" },
   { label: "水质检测", path: "/water_test" },
   { label: "投喂记录", path: "/feed_log" },
@@ -40,5 +41,7 @@ const navItems = [
   { label: "亲本管理", path: "/parent_fish" },
   { label: "成本核算", path: "/cost_calc" },
   { label: "合规检查", path: "/audit_check" },
+  { label: "码段迁移对照单", path: "/batch_migration" },
+  { label: "扫码查验记录", path: "/scan_record" },
 ]
 </script>
